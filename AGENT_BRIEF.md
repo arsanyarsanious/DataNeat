@@ -48,8 +48,8 @@ The app is intentionally more “careful data review” than “one-click magic�
 | Web app (live) | https://arsany.pythonanywhere.com/ — PythonAnywhere free, one worker, 60s proxy timeout, 512 MiB disk |
 | Live limits | 5 MiB upload, 15,000 rows, 75 columns, 250,000-cell analysis budget, 300 MB snapshot budget, 200 stored records; 30 saved files / 40 MiB per account |
 | Live auth | Supabase enabled, Google sign-in enabled; `REQUIRE_AUTH=true` fail-closed guard deployed; public share routes only auth bypass |
-| Live deployment | **Behind GitHub main.** On 2026-11-25 a minimal P0 patch of the live `main.py` removed diagnostics/disk fields and added the auth guard; the live config had `DIAG_TOKEN`/`ERROR_LOG` removed and `REQUIRE_AUTH` enabled. The full merged backend (workflow/add-in/etc.) is still not deployed. The static skeleton build was deployed 2026-11-27 (66 files; five RSC payloads retried and verified 200). Live health returns only status/limits. |
-| Backend tests | **741 passed** (41 test files), including P0 auth-guard and diagnostics-removal tests |
+| Live deployment | **Behind GitHub main.** P0 security patch (2026-11-25), skeleton static build (2026-11-27) and fast-upload/async-parse patch (2026-12-02) are deployed. The full merged backend (workflow/add-in/etc.) is still not deployed. Live health returns only status/limits. |
+| Backend tests | **742 passed** (41 test files), including P0 auth-guard and diagnostics-removal tests |
 | Frontend | TypeScript + `CLOUDFLARE_EXPORT=1` production build last passed after the history merge; Excel add-in has no frontend build step |
 | Excel add-in | Tier L **read-only preview** implemented locally. Real Excel task pane loads and analysis works; highlighting is implemented but was blocked on this machine by unlicensed Excel / Protected View. Not installed for other users yet. |
 | Excel on the web | Analyze works in Excel web (sheet with 5,555 rows / 36 columns returned 31,823 issue cells). Highlight initially hit Office’s request-payload limit because thousands of ranges were sent in one sync; fill/backup/clear are now batched 200 ranges per sync. Retest highlight pending. |
@@ -277,6 +277,21 @@ These decisions are audit/undoable but excluded from transferable recipes.
 - Analysis > 40k cells is off-request: upload returns `analysis_pending`; poll
   `GET /api/files/{id}/analysis` (202 pending / 200 ready); hosted config sets
   `ANALYSIS_SYNC_CELLS=0` so every hosted upload returns immediately.
+- **Upload request (2026-12-02):** large uploads are now stored as bytes first
+  and **parsed in the background**, not just profiled. The upload response is
+  file transfer + local snapshot only; parsing, limit checks, profiling and
+  cloud commit happen off-request. This removes the 60-second proxy exposure for
+  XLSX/CSV parsing. `/analysis` returns metadata and a preview when ready.
+  Small files (`ANALYSIS_SYNC_CELLS>0` and ≤512 KiB) retain the synchronous path.
+- Live measurement with a temporary test account: 1.86 MiB CSV upload **7.1s**
+  (was 14s before async parse); 0.74 MiB XLSX **2.5s** (was 18.5s then a dimension
+  crash). CSV summary ready ~36s; very wide XLSX summaries remain CPU-bound.
+- XLSX worksheets that do not expose stored dimensions (common for write-only
+  workbooks) are now parsed by row iteration instead of crashing on `None` max
+  dimensions.
+- Type inference uses a deterministic sample of up to 2,000 values and semantic
+  type detection up to 1,000; issue counts still scan the whole column. Profiling
+  a 225k-cell 15-column CSV on this machine dropped from ~37–50s to ~14s.
 - Upload response uses a local-first temporary snapshot; the background
   analysis performs the durable cloud commit. This trades crash durability for
   fast upload; a lost worker can lose a pending temporary file.
@@ -686,7 +701,7 @@ $env:STORAGE_DIR = "$tmp\test-store"
 & "$venv\Scripts\python.exe" -m pytest "$project\backend\tests" -q `
   -p no:cacheprovider --basetemp="$tmp\pytest-run"
 ```
-Latest: **741 passed** (2 pre-existing deprecation warnings).
+Latest: **742 passed** (2 pre-existing deprecation warnings).
 
 ### 6.2 Frontend typecheck/build
 
@@ -988,7 +1003,7 @@ Known environment quirks:
 | Live | https://arsany.pythonanywhere.com/ |
 | Local project | `C:\Users\Arsany Arsanious\Desktop\DataNeat-Portable` |
 | Backend venv | `C:\Users\Arsany Arsanious\Documents\deepseek-harness\default-workspace\dnvenv` |
-| Backend tests | 741 passed |
+| Backend tests | 742 passed |
 | API health (live) | `/api/health` returns status/limits only (no disk fields) |
 | Auth guard | `REQUIRE_AUTH=true` in live config; fail-closed if Supabase is missing |
 | Add-in token | `excel-addin\generated\addin-token.txt`; matches generated local/web manifests |

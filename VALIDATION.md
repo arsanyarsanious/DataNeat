@@ -314,7 +314,7 @@ Backend suite: **61 passed**, including full-column add/remove/no-change behavio
 
 - Removed `/api/diagnostics/*`, disk fields from `/api/health`, and diagnostics entries from `public_paths`; changed health to status/limits only.
 - Added `REQUIRE_AUTH`: when true, non-public APIs return 503 if Supabase URL/key are absent. Read-only share links and health/config stay available. Added three tests for fail-closed behavior, configured-auth rejection, and diagnostics removal.
-- Full backend suite: **741 passed**.
+- Full backend suite: **742 passed**.
 - Removed `DIAG_TOKEN` and `ERROR_LOG` from the live PythonAnywhere config, set `REQUIRE_AUTH=true` (string, required because the launcher copies values into `os.environ`), deployed a minimal P0 patch of the live `main.py`, reloaded and verified:
   - live `/api/health` returns only `{status, max_upload_mb, max_rows, max_columns}`;
   - `/openapi.json` has no diagnostics paths;
@@ -333,11 +333,10 @@ Backend suite: **61 passed**, including full-column add/remove/no-change behavio
 - Deployed 66 static files to PythonAnywhere; five Next client-navigation payloads (`_not-found.txt`, `files.txt`, `files/__next._full.txt`, `guide/__next._full.txt`, `guide/__next._tree.txt`) initially failed with network errors, were retried, and all return 200. Live workspace HTML matches the local build, the new JS contains the skeleton copy, live dark/light computed styles are correct, and the old “Opening your workspace…” copy is absent.
 
 ## November 25, 2026 — Companion token and same-origin CORS
-
 - `run.ps1` now generates/persists a 32-byte `ADDIN_TOKEN`, writes `generated/addin-token.txt`, and emits `generated/manifest.local.xml` with a tokenized task-pane URL. `web-tunnel.ps1` embeds the same token in `generated/manifest.web.xml`.
 - Task pane sends `X-Addin-Token`; missing/wrong tokens return 401. The broad `*.trycloudflare.com` CORS regex was removed; same-origin Tunnel requests are allowed by matching the Origin host to the request Host.
 - Verified locally: no-token Analyze 401, token Analyze 200; tokenized tunnel HTTP and Chromium Analyze passed; both generated manifests validate.
-- Full backend suite: **741 passed**.
+- Full backend suite: **742 passed**.
 - Current tokenized tunnel is temporary; stop it after testing. Existing sideload credentials must be replaced with the generated manifests.
 
 ## November 25, 2026 — Security review
@@ -345,3 +344,12 @@ Backend suite: **61 passed**, including full-column add/remove/no-change behavio
 - Added `SECURITY_AUDIT.md`: secret scan, authorization-boundary tests, live endpoint/header probes, and prioritized findings. No real server-side API keys found in tracked files; one fake test secret only.
 - Highest-risk finding: the Excel-web quick tunnel exposed the unauthenticated local companion with a broad `*.trycloudflare.com` CORS regex. The tunnel and companion were stopped after the review.
 - P0 follow-up completed in the P0 section above; remaining P1/P2 items are tracked in `SECURITY_AUDIT.md`.
+## December 2, 2026 — Fast upload / async parsing
+
+- Upload now stores bytes and a local record immediately, then parses, enforces limits, profiles, plans and commits in background analysis. /analysis returns metadata + preview when ready; the frontend fills them after polling.
+- Small files (≤512 KiB with ANALYSIS_SYNC_CELLS>0) keep the synchronous path.
+- Fixed XLSX read-only worksheets whose max_row/max_column is None (previous TypeError -> 422).
+- Added a parser regression test and metadata/preview assertions to async analysis; full suite **742 passed**.
+- Type inference samples 2,000 values and semantic detection 1,000; 225k×15 CSV profiling locally dropped from ~37–50s to ~14s.
+- Live temp-account measurement after deployment: CSV 1.86 MiB upload **7.1s** (was 14.0s), XLSX 0.74 MiB **2.5s** (was 18.5s then 422), CSV analysis ready **35.8s** (was 117.6s). Wide XLSX summaries remain CPU-bound.
+- Deployed the patched backend/core files and rebuilt static frontend; health and public routes verified.

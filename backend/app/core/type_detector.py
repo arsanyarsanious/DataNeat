@@ -61,9 +61,17 @@ def detect_column_type(series, threshold=0.8):
     settings = ACTIVE_SETTINGS.get().get(str(series.name), {})
     if settings.get("type"):
         return {"type": declared_kind(settings), "match_score": 1.0}
-    values = [v for v in series if not missing(v)]
-    if not values:
+    all_values = [v for v in series if not missing(v)]
+    if not all_values:
         return {"type": "unknown", "match_score": 0.0}
+    # Type inference is a confidence decision; a deterministic spread sample is
+    # enough and avoids 100k+ per-value parser calls on large sheets. Issue
+    # counts elsewhere still scan the whole column.
+    values = all_values
+    if len(values) > 2000:
+        step = max(1, len(values) // 2000)
+        values = values[::step][:2000]
+    all_strings = [str(v).strip() for v in all_values]
     name = str(series.name or "").lower()
     strings = [str(v).strip() for v in values]
     if phone_hint(series.name):
@@ -184,5 +192,5 @@ def detect_column_type(series, threshold=0.8):
         score = sum(check(v) for v in values) / len(values)
         if context and score >= 0.5:
             return {"type": kind, "match_score": round(score, 4)}
-    category = len(set(strings)) <= max(2, len(values) * 0.2)
+    category = len(set(all_strings)) <= max(2, len(all_values) * 0.2)
     return {"type": "category" if category else "text", "match_score": 1.0}

@@ -127,6 +127,36 @@ def detect_currency_inconsistency(series):
     }
 
 
+MONEY_SIGNAL = re.compile(
+    r"[%$€£¥₹₽₩₪₫₴₦₱₲₵₡₭₮₸₺₼₾]|"
+    r"\b(?:USD|EUR|GBP|JPY|CNY|EGP|SAR|AED|CAD|AUD|CHF|INR)\b",
+    re.IGNORECASE,
+)
+
+
+def has_currency_or_percentage_signal(series):
+    """Skip full money parsers for plain text/numeric columns."""
+    for value in series:
+        if missing(value):
+            continue
+        text = str(value)
+        if "%" in text or MONEY_SIGNAL.search(text):
+            return True
+    return False
+
+
+def looks_typed(value):
+    """Cheap gate before trying currency/date/percentage parsers."""
+    text = str(value).strip()
+    if not text:
+        return False
+    if text[0] in "+-$€£¥%":
+        return True
+    if not text[0].isdigit():
+        return False
+    return bool(re.search(r"[/:.\-]", text) or re.match(r"^[+-]?\d", text))
+
+
 def detect_percentage_inconsistency(series):
     analysis = analyze_percentage_column(series)
     return {
@@ -199,6 +229,21 @@ def detect_column_issues(series, detected_type):
     kind = (
         detected_type.get("type") if isinstance(detected_type, dict) else detected_type
     )
+    settings = ACTIVE_SETTINGS.get().get(str(series.name), {})
+    money_related = (
+        kind not in ("identifier", "phone")
+        and (
+            not settings.get("type")
+            or kind in ("integer", "decimal", "currency", "percentage", "number_with_symbol")
+        )
+    )
+    money_signal = has_currency_or_percentage_signal(series) if money_related else False
+    currency_percentage = money_related and (
+        kind in ("currency", "percentage", "number_with_symbol") or money_signal
+    )
+    odd_candidates = kind != "text" or any(
+        looks_typed(value) for value in series if not missing(value)
+    )
     return [
         v
         for v in [
@@ -211,8 +256,8 @@ def detect_column_issues(series, detected_type):
                issue(series, "invalid_time", [v for v in series if not missing(v) and not is_clock_time(v)])] if kind == "time" else []),
             *semantic_findings(series, kind),
             detect_type_mismatches(series, detected_type),
-            *([issue(series, "invalid_email", [value for value in series if not missing(value) and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", str(value))])] if kind == "email" or (not ACTIVE_SETTINGS.get().get(str(series.name), {}).get("type") and re.search(r"email", str(series.name), re.I)) else []),
-            *([detect_odd_values(series, kind)] if kind not in SEMANTIC_TYPES | {"identifier", "phone", "boolean", "duration", "time"} else []),
+            *([issue(series, "invalid_email", [value for value in series if not missing(value) and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", str(value))])] if kind == "email" or (not settings.get("type") and re.search(r"email", str(series.name), re.I)) else []),
+            *([detect_odd_values(series, kind)] if odd_candidates and kind not in SEMANTIC_TYPES | {"identifier", "phone", "boolean", "duration", "time"} else []),
             *([detect_date_format_inconsistency(series)] if kind in ("date", "datetime") else []),
             *([detect_boolean_inconsistency(series)] if kind == "boolean" else []),
             *(detect_phone_issues(series) if kind == "phone" else []),
@@ -225,9 +270,7 @@ def detect_column_issues(series, detected_type):
                 [
                     detect_percentage_scale(
                         series,
-                        ACTIVE_SETTINGS.get().get(str(series.name), {}).get(
-                            "percentage_scale", ""
-                        ),
+                        settings.get("percentage_scale", ""),
                     )
                 ]
                 if kind == "percentage"
@@ -238,7 +281,7 @@ def detect_column_issues(series, detected_type):
                     detect_currency_inconsistency(series),
                     detect_percentage_inconsistency(series),
                 ]
-                if kind not in ("identifier", "phone") and (not ACTIVE_SETTINGS.get().get(str(series.name), {}).get("type") or kind in ("integer", "decimal", "currency", "percentage", "number_with_symbol"))
+                if currency_percentage
                 else []
             ),
         ]
@@ -253,6 +296,8 @@ def detect_duplicates(df, subset=None):
 def value_family(value):
     if isinstance(value, bool):
         return "boolean"
+    if not looks_typed(value):
+        return "text"
     try:
         _, marked = parse_percentage(value)
         if marked:

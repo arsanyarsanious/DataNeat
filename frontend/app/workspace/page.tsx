@@ -29,9 +29,11 @@ import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { DataNeatMark } from "@/components/dataneat-mark";
 import { AccountFileControls, type FileStorageStatus } from "@/components/account-file-controls";
 import { api, initializeSession, type Upload } from "@/lib/types";
-type UploadStart = Omit<Upload, "profile" | "plan"> & {
+type UploadStart = Omit<Upload, "profile" | "plan" | "metadata" | "preview"> & {
   profile?: Upload["profile"];
   plan?: Upload["plan"];
+  metadata?: Upload["metadata"];
+  preview?: Upload["preview"];
   analysis_pending?: boolean;
 };
 type WorkbookInspection = {
@@ -82,6 +84,8 @@ export default function Home() {
           const ready = await waitForAnalysis(data.file_id);
           data.profile = ready.profile;
           data.plan = ready.plan;
+          if (ready.metadata) data.metadata = ready.metadata;
+          if (ready.preview) data.preview = ready.preview;
           setAnalyzing(false);
         }
         setUploaded(data as Upload);
@@ -139,7 +143,12 @@ export default function Home() {
     } catch(e) { setError((e as Error).message); }
     finally { setBusy(false);setInspecting(false); }
   }
-  async function waitForAnalysis(fileId: string): Promise<{ profile: Upload["profile"]; plan: Upload["plan"] }> {
+  async function waitForAnalysis(fileId: string): Promise<{
+    profile: Upload["profile"];
+    plan: Upload["plan"];
+    metadata?: Upload["metadata"];
+    preview?: Upload["preview"];
+  }> {
     const started = Date.now();
     const deadline = started + 10 * 60 * 1000;
     let networkFailures = 0;
@@ -158,6 +167,8 @@ export default function Home() {
         status?: string;
         profile?: Upload["profile"];
         plan?: Upload["plan"];
+        metadata?: Upload["metadata"];
+        preview?: Upload["preview"];
         detail?: string;
       };
       if (response.status === 202) continue;
@@ -165,7 +176,7 @@ export default function Home() {
         throw new Error(result.detail || `The data summary could not be prepared (HTTP ${response.status}). Please retry.`);
       }
       if (result.status === "ready" && result.profile && result.plan) {
-        return { profile: result.profile, plan: result.plan };
+        return { profile: result.profile, plan: result.plan, metadata: result.metadata, preview: result.preview };
       }
     }
     throw new Error("Preparing the data summary is taking longer than expected. Keep this tab open and retry in a moment.");
@@ -218,14 +229,18 @@ export default function Home() {
       // never turn a valid upload into an unreadable half-response.
       let profile = response.profile;
       let plan = response.plan;
+      let metadata = response.metadata;
+      let preview = response.preview;
       if (!profile || !plan) {
         setAnalyzing(true);
         const ready = await waitForAnalysis(response.file_id);
         profile = ready.profile;
         plan = ready.plan;
+        metadata = ready.metadata;
+        preview = ready.preview;
         setAnalyzing(false);
       }
-      const result: Upload = { ...(response as unknown as Upload), profile, plan };
+      const result: Upload = { ...(response as unknown as Upload), profile, plan, metadata: metadata as Upload["metadata"], preview: preview as Upload["preview"] };
       // The successful new workspace must still open if an older temporary file has expired.
       if (uploaded)
         void api(`/files/${uploaded.file_id}?only_temporary=true`, { method: "DELETE" }).catch(()=>{});

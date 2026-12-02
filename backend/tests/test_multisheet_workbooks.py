@@ -322,6 +322,21 @@ def test_inspection_chart_tab_is_listed_but_not_selectable():
     assert not chart_info["selectable"] and "chart" in chart_info["reason"]
 
 
+def test_xlsx_without_stored_dimensions_parses_safely():
+    from openpyxl import Workbook
+
+    workbook = Workbook(write_only=True)
+    sheet = workbook.create_sheet("Data")
+    sheet.append(["ID", "Name"])
+    sheet.append(["001", "Cairo"])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    df, metadata = parse_file(buffer.getvalue(), "write-only.xlsx")
+    assert list(df.columns) == ["ID", "Name"]
+    assert len(df) == 1
+    assert metadata["worksheet"] == "Data"
+
+
 def test_inspection_remains_behind_existing_verified_account_boundary(client, monkeypatch):
     import app.main as main
     from fastapi import HTTPException

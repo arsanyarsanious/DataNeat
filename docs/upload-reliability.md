@@ -72,3 +72,35 @@ explicit preparation state.
   still opened in ~0.3s.
 - The host was verified to execute background tasks after responding.
 - Live static and backend deployment completed with 200 responses.
+
+## Async parsing and XLSX fix (2026-12-02)
+
+A live profile with a temporary test account showed that the upload request was
+still parsing before responding:
+
+| Operation | Before | After |
+|---|---:|---:|
+| 1.86 MiB CSV upload response | 14.0s | **7.1s** |
+| 0.74 MiB XLSX upload response | 18.5s (then 422) | **2.5s** |
+| CSV analysis ready | 117.6s | **35.8s** |
+| XLSX 3k×75 analysis | — | CPU-bound; still running after 140s |
+
+Changes:
+
+- Upload stores `original_bytes` and a local record immediately; background
+  analysis now parses the workbook, enforces cell limits, profiles and plans,
+  then commits. The request no longer waits for parsing.
+- `/api/files/{id}/analysis` returns metadata and a preview when ready, so the
+  frontend can replace its placeholder after polling.
+- Small files (≤512 KiB when `ANALYSIS_SYNC_CELLS>0`) keep the synchronous path.
+- `parse_file` handles XLSX read-only worksheets where `max_row`/`max_column`
+  are `None`; row iteration enforces the limits instead of crashing.
+- Type inference samples up to 2,000 values; semantic type detection samples up
+  to 1,000. Issue counts continue to scan every value.
+- Profiling a 225k-cell, 15-column CSV dropped from ~37–50s to ~14s locally.
+  Very wide sheets (e.g., 75 columns) remain CPU-bound on the free worker.
+- Full backend suite: **742 passed**; frontend typecheck/static build passed.
+
+The upload timeout message is therefore eliminated for normal files. The UI
+continues to show the explicit “Preparing your data summary…” state while the
+off-request analysis finishes.

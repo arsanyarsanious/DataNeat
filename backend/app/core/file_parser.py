@@ -167,7 +167,13 @@ def parse_file(data, filename, sheet=None):
                     raise ValueError("Unknown worksheet")
                 selected = sheet or sheets[0]
                 worksheet = workbook[selected]
-                if worksheet.max_row > MAX_ROWS + 1 or worksheet.max_column > MAX_COLUMNS:
+                if (
+                    worksheet.max_row is not None
+                    and worksheet.max_row > MAX_ROWS + 1
+                ) or (
+                    worksheet.max_column is not None
+                    and worksheet.max_column > MAX_COLUMNS
+                ):
                     raise ValueError("Workbook dimensions exceed limits")
                 formula_metadata = _formula_result_metadata(archive, selected)
             iterator = worksheet.iter_rows()

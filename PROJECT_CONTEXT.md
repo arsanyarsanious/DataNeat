@@ -612,3 +612,13 @@ Validation: 678 backend tests passed on the integrated changes; 45 focused tests
   five Next RSC payloads initially failed with network errors, were retried, and
   now return 200). Live dark/light skeleton computed styles and the absence of
   the old “Opening your workspace…” copy were verified.
+
+## 46. Fast uploads and async parsing — December 2, 2026
+
+- Upload no longer parses synchronously for normal/served files. It stores the original bytes + local record, returns immediately, and background analysis parses, enforces limits, profiles, plans and commits.
+- GET /api/files/{id}/analysis now returns metadata and a preview when ready; the frontend refreshes both after polling.
+- Fixed XLSX read-only worksheets whose stored max_row/max_column are None (previously raised a TypeError -> 422).
+- Type inference samples up to 2,000 values; semantic type detection samples up to 1,000. Full issue counts still scan every value.
+- Live temp-account measurements: 1.86 MiB CSV upload 7.1s (was 14.0s); 0.74 MiB XLSX 2.5s (was 18.5s then 422); CSV analysis ready 35.8s (was 117.6s).
+- Wide-sheet profiling remains CPU-bound on the free single worker; the UI continues to show “Preparing your data summary…”.
+- Full backend suite 742 passed; frontend typecheck/static build passed; live backend/static deploy verified. See docs/upload-reliability.md.

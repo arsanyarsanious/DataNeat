@@ -72,6 +72,9 @@ MAX_STORAGE_MB = max(0, int(os.getenv("MAX_STORAGE_MB", "0") or "0"))
 # The hosted worker has a hard 60-second request ceiling. Larger files are
 # accepted immediately and profiled off-request; the client polls for readiness.
 ANALYSIS_SYNC_CELLS = max(0, int(os.getenv("ANALYSIS_SYNC_CELLS", "40000") or "0"))
+# Files above this size are stored immediately and parsed in the background.
+# Small uploads can still return their preview synchronously.
+INLINE_PARSE_BYTES = max(0, int(os.getenv("UPLOAD_INLINE_PARSE_BYTES", "524288") or "0"))
 analysis_lock = threading.Lock()
 analysis_running: set[str] = set()
 rate = defaultdict(deque)
@@ -376,7 +379,7 @@ async def inspect_uploaded_workbook(request: Request, file: UploadFile = File(..
 
 
 def analyze_file(file_id: str, session: str):
-    """Profile and plan a stored upload outside the request/response cycle.
+    """Parse, profile and plan a stored upload outside the request/response cycle.
 
     Safe to schedule more than once: the in-process set prevents duplicate work
     after a client poll races the original background task.
@@ -388,6 +391,28 @@ def analyze_file(file_id: str, session: str):
     try:
         record = store.get(file_id, session)
         if record.get("profile"):
+            return
+        if "df" not in record:
+            # The upload response only stores the bytes. Parsing can take many
+            # seconds for a large XLSX, so it must not happen inside the request.
+            df, metadata = parse_file(
+                record["original_bytes"],
+                record["filename"],
+                record.get("sheet"),
+            )
+            cells = len(df) * max(1, len(df.columns))
+            if MAX_WORKFLOW_CELLS and cells > MAX_WORKFLOW_CELLS:
+                raise ValueError(
+                    f"This file has {cells:,} cells, above the beta analysis budget of "
+                    f"{MAX_WORKFLOW_CELLS:,}. Run DataNeat locally for larger files."
+                )
+            record["df"] = df
+            record["metadata"] = metadata
+            record.pop("analysis_error", None)
+            record.pop("analysis_error_detail", None)
+            record["profile"] = profile_dataframe(df)
+            record["plan"] = generate_cleaning_plan(df, record["profile"])
+            store.save(record)
             return
         record["profile"] = profile_dataframe(record["df"])
         record["plan"] = generate_cleaning_plan(record["df"], record["profile"])
@@ -430,6 +455,9 @@ async def upload(
     if not data:
         raise HTTPException(422, "The file is empty")
     filename = Path((file.filename or "upload").replace("\\", "/")).name
+    extension = Path(filename).suffix.lower()
+    if extension not in (".csv", ".xlsx"):
+        raise HTTPException(422, "Only CSV and XLSX files are supported")
     if MAX_STORAGE_MB:
         used = sum(path.stat().st_size for path in store.root.glob("*.bin"))
         if used + len(data) > MAX_STORAGE_MB * 1024 * 1024:
@@ -438,22 +466,31 @@ async def upload(
                 "Beta storage is full. Delete files you no longer need, or run "
                 "DataNeat locally for more space.",
             )
-    try:
-        df, metadata = await run_in_threadpool(parse_file, bytes(data), filename, sheet)
-    except ValueError:
-        raise
-    except Exception:
-        raise HTTPException(
-            422, "Unable to read spreadsheet; check its format and contents"
-        )
-    cells = len(df) * max(1, len(df.columns))
-    if MAX_WORKFLOW_CELLS and cells > MAX_WORKFLOW_CELLS:
-        raise HTTPException(
-            413,
-            f"This file has {cells:,} cells, above the beta analysis budget of "
-            f"{MAX_WORKFLOW_CELLS:,}. Run DataNeat locally for larger files.",
-        )
-    pending = cells > ANALYSIS_SYNC_CELLS
+    inline = (
+        ANALYSIS_SYNC_CELLS > 0
+        and INLINE_PARSE_BYTES > 0
+        and len(data) <= INLINE_PARSE_BYTES
+    )
+    if inline:
+        try:
+            df, metadata = await run_in_threadpool(parse_file, bytes(data), filename, sheet)
+        except ValueError:
+            raise
+        except Exception:
+            raise HTTPException(
+                422, "Unable to read spreadsheet; check its format and contents"
+            )
+        cells = len(df) * max(1, len(df.columns))
+        if MAX_WORKFLOW_CELLS and cells > MAX_WORKFLOW_CELLS:
+            raise HTTPException(
+                413,
+                f"This file has {cells:,} cells, above the beta analysis budget of "
+                f"{MAX_WORKFLOW_CELLS:,}. Run DataNeat locally for larger files.",
+            )
+        pending = cells > ANALYSIS_SYNC_CELLS
+    else:
+        df, metadata = None, {"sheets": [], "header_adjustments": []}
+        pending = True
     record = {
         "id": str(uuid.uuid4()),
         "session": request.state.session,
@@ -461,12 +498,14 @@ async def upload(
         "created": time.time(),
         "filename": filename,
         "original_bytes": bytes(data),
-        "df": df,
+        "sheet": sheet,
         "metadata": metadata,
     }
+    if df is not None:
+        record["df"] = df
     if pending:
-        # The temporary working snapshot only needs to be local for the upload
-        # response. The analysis task performs the durable cloud commit.
+        # The upload request only persists the bytes. Parsing, profiling and the
+        # durable cloud commit happen off-request; the client polls /analysis.
         store.save_local(record)
         background.add_task(analyze_file, record["id"], request.state.session)
     else:
@@ -479,7 +518,7 @@ async def upload(
         "file_id": record["id"],
         "filename": filename,
         "metadata": metadata,
-        "preview": preview(df),
+        "preview": preview(df) if df is not None else None,
         "profile": record.get("profile"),
         "plan": record.get("plan"),
         "analysis_pending": pending,
@@ -495,6 +534,8 @@ def analysis_progress(file_id: str, request: Request, background: BackgroundTask
             "status": "ready",
             "profile": record["profile"],
             "plan": record.get("plan", []),
+            "metadata": record.get("metadata") or {},
+            "preview": preview(record["df"]),
         }
     if record.get("analysis_error"):
         raise HTTPException(422, record["analysis_error"])
@@ -505,7 +546,19 @@ def analysis_progress(file_id: str, request: Request, background: BackgroundTask
 @app.get("/api/files/{file_id}/workspace")
 def restore_workspace(file_id: str, request: Request):
     record = file_record(file_id, request)
-    return {"file_id": file_id, "filename": record.get("saved_name") or record["filename"], "metadata": record["metadata"], "preview": preview(record["df"]), "profile": record.get("profile"), "plan": record.get("plan"), "analysis_pending": not record.get("profile"), "storage": file_storage_status(record)}
+    frame = record.get("df")
+    if frame is None:
+        return {
+            "file_id": file_id,
+            "filename": record.get("saved_name") or record["filename"],
+            "metadata": record.get("metadata") or {"sheets": [], "header_adjustments": []},
+            "preview": None,
+            "profile": None,
+            "plan": None,
+            "analysis_pending": True,
+            "storage": file_storage_status(record),
+        }
+    return {"file_id": file_id, "filename": record.get("saved_name") or record["filename"], "metadata": record["metadata"], "preview": preview(frame), "profile": record.get("profile"), "plan": record.get("plan"), "analysis_pending": not record.get("profile"), "storage": file_storage_status(record)}
 
 
 def file_storage_status(record):

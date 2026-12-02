@@ -35,6 +35,8 @@ def test_large_upload_is_analysis_pending_then_ready(monkeypatch):
     assert result["status"] == "ready"
     assert result["profile"]["columns"]
     assert result["plan"]
+    assert result["metadata"]["sheets"] == []
+    assert result["preview"]["rows"]
     client.delete(f"/api/files/{body['file_id']}?only_temporary=true")
 
 

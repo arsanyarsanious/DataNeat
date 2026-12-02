@@ -10,6 +10,11 @@ ACTION_FOR_TYPE={'localized_number':'normalize_number_format','fraction':'normal
 def detect_semantic(series,threshold=.8):
     values=[str(v).strip() for v in series if not missing(v)]
     if not values:return None
+    # Type inference only needs a representative spread; semantic_findings still
+    # scans every value once a specialized type is selected.
+    if len(values) > 1000:
+        step=max(1,len(values)//1000)
+        values=values[::step][:1000]
     name=str(series.name or '').lower()
     def share(test):return sum(bool(test(v)) for v in values)/len(values)
     def recognized(parser,value):
