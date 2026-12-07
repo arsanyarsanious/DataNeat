@@ -637,3 +637,8 @@ Validation: 678 backend tests passed on the integrated changes; 45 focused tests
 - Verified launcher start/stop, health limits, local library save/list/delete,
   login-free workspace/files UI; full backend suite 743 passed. Embedded-Python
   portable packaging/installer remains the next phase.
+- Native desktop mode added 2026-12-07: local/app.py starts the backend and
+  opens a pywebview/WebView2 window directly on /workspace/; Install
+  DataNeat.vbs creates Desktop/Start Menu shortcuts and an app icon. Start
+  DataNeat.vbs opens the native window; browser fallback remains
+  local/start.ps1. Verified native window on this device, no browser chrome.

@@ -33,6 +33,7 @@ Copy-Item (Join-Path $root "docs\local-app.md") (Join-Path $Destination "LOCAL-A
 Copy-Item (Join-Path $root "Start DataNeat.vbs") (Join-Path $Destination "Start DataNeat.vbs")
 Copy-Item (Join-Path $root "Stop DataNeat.vbs") (Join-Path $Destination "Stop DataNeat.vbs")
 Copy-Item (Join-Path $root "Setup DataNeat.vbs") (Join-Path $Destination "Setup DataNeat.vbs")
+Copy-Item (Join-Path $root "Install DataNeat.vbs") (Join-Path $Destination "Install DataNeat.vbs")
 
 $readme = @"
 DataNeat Local portable folder

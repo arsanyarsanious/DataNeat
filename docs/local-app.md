@@ -1,7 +1,8 @@
 # DataNeat Local
 
-A personal, offline Windows application that runs DataNeat on `127.0.0.1`.
-No account, Supabase, Docker, tunnel or public host is used.
+A personal, offline Windows application that runs DataNeat in a native WebView2
+window on `127.0.0.1`. No account, Supabase, Docker, tunnel or public host is
+used.
 
 ## First-time setup
 
@@ -11,25 +12,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\local\setup.ps1
 ```
 
 - Prefers Python 3.12, then 3.13.
-- Creates `local\.venv` and installs `backend\requirements.lock.txt` plus `backend\pdf-dependencies.lock`.
-- Uses the existing `frontend\out` static build. If it is missing and Node/npm is available, setup builds it.
-- The current machine has a prebuilt `frontend\out`; setup is mostly dependency installation.
+- Creates `local\.venv` and installs `backend\requirements.lock.txt`, the PDF
+  locks, and `local\requirements.txt` (pywebview/WebView2 shell).
+- Uses the existing `frontend\out` static build. If it is missing and Node/npm
+  is available, setup builds it.
 
-## Start / stop
+## Install / open / stop
 
-Double-click:
+Double-click **Install DataNeat.vbs** once. It creates shortcuts named
+**DataNeat** on the Desktop and Start Menu, with the app icon.
 
-- **Start DataNeat.vbs** — starts the local server (hidden) and opens the browser.
-- **Stop DataNeat.vbs** — stops the server.
+Open **DataNeat**. The native window starts the local server, opens directly on
+the Data cleaner workspace and stops the server when the window closes.
 
-Or from PowerShell:
+- **Start DataNeat.vbs** — open the native app without the installed shortcut.
+- **Stop DataNeat.vbs** — stop the local server if needed.
+- **local\uninstall.ps1** — remove the shortcuts without deleting your data.
+- **local\start.ps1** — browser fallback for development (`-NoBrowser`
+  available).
 
-```powershell
-.\local\start.ps1          # use -NoBrowser to skip opening a browser
-.\local\stop.ps1
-```
-
-URL: `http://127.0.0.1:8765/` (the next free port up to 8865 is used if occupied).
+The internal URL is `http://127.0.0.1:<random port>/workspace/`; it is not meant
+to be opened as a website. The window uses WebView2 through pywebview.
 
 ## Data and backups
 
@@ -39,20 +42,16 @@ Default data folder:
 %LOCALAPPDATA%\DataNeat\data
 ```
 
-Override with `DATANEAT_DATA` before launch, e.g.:
-
-```powershell
-$env:DATANEAT_DATA = "D:\DataNeatData"
-.\local\start.ps1
-```
-
-The folder contains originals, working snapshots, jobs, the local file library, logs and the local share-signing key. Back it up with:
+Override with `DATANEAT_DATA` before launch. The folder contains originals,
+working snapshots, jobs, the local file library, logs, the WebView2 profile and
+the local share-signing key. Back it up with:
 
 ```powershell
 .\local\backup.ps1
 ```
 
-Backups are zipped into Documents by default. The data folder is not cloud-synced; copying/backing it up is your responsibility.
+Backups are zipped into Documents by default. The data folder is not
+cloud-synced; copying/backing it up is your responsibility.
 
 ## Local limits
 
@@ -93,6 +92,7 @@ example `MAX_UPLOAD_MB`, `MAX_UPLOAD_ROWS`, `MAX_UPLOAD_COLUMNS`,
 
 ## Packaging status
 
-This is the working local runtime. The remaining distribution work is a
-portable embedded-Python/installer build so a target PC does not need Python
-installed first. The launcher/setup here already avoids Docker and the cloud.
+This is the working installed local app on this device. The remaining
+distribution work is a portable embedded-Python/installer build so a target PC
+does not need Python installed first. The setup/installer shortcuts here avoid
+Docker and the cloud.

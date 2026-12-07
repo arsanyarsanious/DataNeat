@@ -12,7 +12,7 @@ Local, guided spreadsheet cleaning. Interactive spreadsheet is the default; Adva
 
 ## Start on Windows (local application)
 
-DataNeat Local runs entirely on this PC. No account, Supabase, cloud storage, Docker, tunnel or internet connection is required after setup.
+DataNeat Local runs entirely on this PC in a **native WebView2 window**. No account, Supabase, cloud storage, Docker, tunnel or internet connection is required after setup.
 
 First time:
 
@@ -20,21 +20,21 @@ First time:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\local\setup.ps1
    ```
-   This creates `local\.venv` and installs the backend dependencies. The current `frontend\out` build is used when present; otherwise setup needs Node/npm to build it.
-2. Double-click **Start DataNeat.vbs**.
-3. DataNeat opens at **http://127.0.0.1:8765/**.
+   This creates `local\.venv`, installs the backend dependencies and the native WebView2 shell.
+2. Double-click **Install DataNeat.vbs** once to add the **DataNeat** shortcut to the Desktop and Start Menu (or run `local\install.ps1`).
+3. Open **DataNeat** from that shortcut, or double-click **Start DataNeat.vbs**.
 
-Stop it with **Stop DataNeat.vbs**. Data is stored in:
+The app opens directly on the Data cleaner workspace. Stop it with **Stop DataNeat.vbs** or by closing the window. Data is stored in:
 
 ```text
 %LOCALAPPDATA%\DataNeat\data
 ```
 
-Set `DATANEAT_DATA` before launching to use another folder. Run `local\backup.ps1` to create a zip backup. The local library is available under **My files**; saved files stay on this device and keep their cleaning history.
+Set `DATANEAT_DATA` before launching to use another folder. Run `local\backup.ps1` to create a zip backup. Saved files appear under **My files** and stay on this device with their cleaning history.
 
 Local limits are **250 MB uploads, 500,000 rows, 200 columns, 10,000,000 cells**, with a 20 GB data budget. Large/wide sheets are accepted asynchronously and can take minutes to profile; the UI shows the preparation state. See [docs/local-app.md](docs/local-app.md) for setup, limits, performance, data, backup and security details.
 
-The older Docker workflow remains in `Start-DataNeat.ps1`/`docker-compose.yml` for hosted-style development, but the double-click launcher now starts the native local app.
+The older Docker workflow remains in `Start-DataNeat.ps1`/`docker-compose.yml` for hosted-style development. `local\start.ps1` remains a browser-based fallback; the installed app uses `local\app.py` and WebView2.
 
 ## Formats and preservation boundaries
 

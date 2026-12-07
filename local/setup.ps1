@@ -35,7 +35,7 @@ if (-not (Test-Path $python)) {
 
 Write-Host "Installing DataNeat backend dependencies..."
 & $python -m pip install --upgrade pip
-& $python -m pip install -r (Join-Path $root "backend\requirements.lock.txt") -r (Join-Path $root "backend\pdf-dependencies.lock")
+& $python -m pip install -r (Join-Path $root "backend\requirements.lock.txt") -r (Join-Path $root "backend\pdf-dependencies.lock") -r (Join-Path $PSScriptRoot "requirements.txt")
 if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed." }
 
 $out = Join-Path $root "frontend\out"
