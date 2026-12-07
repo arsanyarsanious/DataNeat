@@ -1,16 +1,16 @@
 $ErrorActionPreference = "Stop"
 $data = if ($env:DATANEAT_DATA) { $env:DATANEAT_DATA } else { Join-Path $env:LOCALAPPDATA "DataNeat\data" }
-$pidFile = Join-Path $data "server.pid"
-if (-not (Test-Path $pidFile)) {
-  Write-Host "DataNeat is not running (no PID file)." 
-  exit 0
+$appPidFile = Join-Path $data "app.pid"
+$serverPidFile = Join-Path $data "server.pid"
+
+$appPid = if (Test-Path $appPidFile) { Get-Content $appPidFile -ErrorAction SilentlyContinue } else { $null }
+$serverPid = if (Test-Path $serverPidFile) { Get-Content $serverPidFile -ErrorAction SilentlyContinue } else { $null }
+
+if ($appPid -and (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) {
+  Stop-Process -Id $appPid -Force -ErrorAction SilentlyContinue
 }
-$processId = Get-Content $pidFile -ErrorAction SilentlyContinue
-$process = if ($processId) { Get-Process -Id $processId -ErrorAction SilentlyContinue } else { $null }
-if ($process) {
-  Stop-Process -Id $process.Id -Force
-  Write-Host "DataNeat stopped."
-} else {
-  Write-Host "DataNeat was not running; clearing stale PID file."
+if ($serverPid -and (Get-Process -Id $serverPid -ErrorAction SilentlyContinue)) {
+  Stop-Process -Id $serverPid -Force -ErrorAction SilentlyContinue
 }
-Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $appPidFile, $serverPidFile -Force -ErrorAction SilentlyContinue
+if ($appPid -or $serverPid) { Write-Host "DataNeat stopped." } else { Write-Host "DataNeat is not running." }

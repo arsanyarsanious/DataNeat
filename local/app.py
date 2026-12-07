@@ -24,6 +24,7 @@ PYTHON = Path(sys.executable)
 LOG = DATA / "app-server.log"
 PID_FILE = DATA / "server.pid"
 PORT_FILE = DATA / "server.port"
+APP_PID_FILE = DATA / "app.pid"
 
 
 def message(text, title="DataNeat"):
@@ -153,6 +154,7 @@ def main():
     )
     PID_FILE.write_text(str(process.pid), encoding="ascii")
     PORT_FILE.write_text(str(port), encoding="ascii")
+    APP_PID_FILE.write_text(str(os.getpid()), encoding="ascii")
     base_url = f"http://127.0.0.1:{port}"
     url = base_url + "/workspace/"
     webview_storage = DATA / "webview"
@@ -196,6 +198,7 @@ def main():
         stop_process(process)
         PID_FILE.unlink(missing_ok=True)
         PORT_FILE.unlink(missing_ok=True)
+        APP_PID_FILE.unlink(missing_ok=True)
         try:
             log.close()
         except Exception:
