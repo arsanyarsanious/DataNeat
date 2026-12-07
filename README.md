@@ -10,29 +10,35 @@
 
 Local, guided spreadsheet cleaning. Interactive spreadsheet is the default; Advanced analysis remains optional. No account, payment card or external AI service is needed. Nothing in this update deploys the application publicly.
 
-## Start on Windows
+## Start on Windows (local application)
 
-Install Docker Desktop with Linux containers enabled. Double-click **Start DataNeat.vbs** in this folder. It starts Docker Desktop when available, builds/starts the existing `dataneat` Compose services, checks frontend and backend readiness, then opens http://localhost:3000/. First build can take several minutes. A mutex prevents duplicate launcher runs; Compose reuses the existing containers and storage volume. Errors are shown in a dialog and recorded in `dataneat-startup.log`.
+DataNeat Local runs entirely on this PC. No account, Supabase, cloud storage, Docker, tunnel or internet connection is required after setup.
 
-Docker remains required. The launcher does not install Docker or a separate native runtime. Keep the services running while using localhost.
+First time:
 
-Manual alternative:
+1. In PowerShell, run:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\local\setup.ps1
+   ```
+   This creates `local\.venv` and installs the backend dependencies. The current `frontend\out` build is used when present; otherwise setup needs Node/npm to build it.
+2. Double-click **Start DataNeat.vbs**.
+3. DataNeat opens at **http://127.0.0.1:8765/**.
 
-```powershell
-docker compose -p dataneat up -d --build backend frontend
+Stop it with **Stop DataNeat.vbs**. Data is stored in:
+
+```text
+%LOCALAPPDATA%\DataNeat\data
 ```
 
-Readiness-only check:
+Set `DATANEAT_DATA` before launching to use another folder. Run `local\backup.ps1` to create a zip backup. The local library is available under **My files**; saved files stay on this device and keep their cleaning history.
 
-```powershell
-powershell -NoProfile -File .\Start-DataNeat.ps1 -CheckOnly
-```
+Local limits are **250 MB uploads, 500,000 rows, 200 columns, 10,000,000 cells**, with a 20 GB data budget. Large/wide sheets are accepted asynchronously and can take minutes to profile; the UI shows the preparation state. See [docs/local-app.md](docs/local-app.md) for setup, limits, performance, data, backup and security details.
 
-Stop with `docker compose -p dataneat stop`. Do not remove the storage volume unless you intend to erase stored uploads. Backend documentation: http://localhost:8000/docs.
+The older Docker workflow remains in `Start-DataNeat.ps1`/`docker-compose.yml` for hosted-style development, but the double-click launcher now starts the native local app.
 
 ## Formats and preservation boundaries
 
-CSV and XLSX, up to 20 MB by default, 100,000 rows and 200 columns. CSV text, leading zeros and literal missing markers are retained on import. XLSX uses the selected worksheet, preserves text IDs and simple numeric zero-padding formats, and reads formula text without executing it.
+CSV and XLSX. The local application uses 250 MB uploads, 500,000 rows, 200 columns, 10,000,000 cells and a 20 GB data budget; the Docker/hosted configurations keep smaller defaults. CSV text, leading zeros and literal missing markers are retained on import. XLSX uses the selected worksheet, preserves text IDs and simple numeric zero-padding formats, and reads formula text without executing it.
 
 **The output is a cleaned data table, not a preserved Excel workbook.** Formatting, charts, macros, merged cells, other worksheets and executable formulas are not retained. Formula-looking strings are escaped on export. Excel numbers may already have lost precision before upload: keep long IDs as text. Native Excel date values are read; date normalization still requires a reviewed action. Unicode text is preserved in CSV/XLSX and JSON; Arabic PDF shaping is not offered. The PDF report interface is English.
 
@@ -74,9 +80,9 @@ Compatibility checks report missing/extra columns, unmatched mapping sources and
 
 ## Privacy and retention
 
-All processing occurs on the server running DataNeat (your computer in the default setup). No data is sent to external AI services. Files and results are owner-session scoped, become inaccessible after 24 hours, and expire during cleanup. Delete file removes its upload and stored associated job/output artifacts. Jobs cannot retrieve an export once its parent upload is inaccessible.
+All processing occurs on the computer running DataNeat. The local application makes no cloud calls for cleaning or local file persistence. Saved local files do not expire automatically; temporary sessions expire after 24 hours. Docker/hosted deployments retain their separate owner-session and retention rules. Delete removes the upload and associated job/output artifacts. Jobs cannot retrieve an export once its parent upload is inaccessible.
 
-Google/email authentication remains optional and is not enabled by this work. Live collaboration, cloud sync, external connectors and public deployment remain out of scope.
+Google/email authentication is not used by local mode. Hosted mode and the Excel companion have separate constraints; see [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ## Validation
 

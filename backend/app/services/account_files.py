@@ -24,6 +24,8 @@ def install_account_files(app, store):
     router = APIRouter(prefix="/api/account/files", tags=["Account files"])
 
     def account(request):
+        if os.getenv("LOCAL_MODE", "false").lower() == "true":
+            return "local", request.state.session
         user = getattr(request.state, "user", None)
         if not user or not user.get("id"):
             raise HTTPException(401, "Sign in to save files to your account.")
@@ -43,7 +45,7 @@ def install_account_files(app, store):
         return {"saved": bool(info.get("saved_to_account")), **{key: info.get(key) for key in (
             "file_id", "filename", "saved_name", "saved_at", "updated_at",
             "rows", "columns", "revision", "saved_to_account", "expires_at", "size_bytes",
-        )}}
+        )}, "local_mode": os.getenv("LOCAL_MODE", "false").lower() == "true"}
 
     def metadata(record):
         info = store._retention(record["id"])

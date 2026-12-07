@@ -7,7 +7,7 @@ import { DataNeatMark } from "./dataneat-mark";
 import { ThemeToggle } from "./theme-toggle";
 import { api } from "@/lib/types";
 
-type Config = { enabled: boolean; url: string; publishable_key: string; google_enabled: boolean };
+type Config = { enabled: boolean; url: string; publishable_key: string; google_enabled: boolean; local_mode?: boolean };
 type Account = { email: string; admin: boolean; id?: string };
 type AccountNavigation = { logout: () => void; showUsage?: () => void };
 const AccountNavigationContext = createContext<AccountNavigation | null>(null);

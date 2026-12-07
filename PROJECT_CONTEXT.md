@@ -622,3 +622,18 @@ Validation: 678 backend tests passed on the integrated changes; 45 focused tests
 - Live temp-account measurements: 1.86 MiB CSV upload 7.1s (was 14.0s); 0.74 MiB XLSX 2.5s (was 18.5s then 422); CSV analysis ready 35.8s (was 117.6s).
 - Wide-sheet profiling remains CPU-bound on the free single worker; the UI continues to show “Preparing your data summary…”.
 - Full backend suite 742 passed; frontend typecheck/static build passed; live backend/static deploy verified. See docs/upload-reliability.md.
+
+## 47. Local Windows application — December 7, 2026
+
+- Added local/ native runtime: setup creates a local venv, start serves the
+  existing backend/static frontend on loopback, stop/backup scripts included.
+  Start DataNeat.vbs now launches the local app instead of Docker.
+- Local mode (LOCAL_MODE=true) uses a stable local session, saves uploads to
+  a local My files library, disables Supabase/cloud/auth, and keeps data in
+  %LOCALAPPDATA%\DataNeat\data (override with DATANEAT_DATA).
+- Local limits: 250 MB / 500,000 rows / 200 columns / 10,000,000 cells / 20 GB
+  data; parser clamps and expanded XLSX ceiling raised. No local-mode header was
+  added, per owner request.
+- Verified launcher start/stop, health limits, local library save/list/delete,
+  login-free workspace/files UI; full backend suite 743 passed. Embedded-Python
+  portable packaging/installer remains the next phase.

@@ -75,6 +75,10 @@ ANALYSIS_SYNC_CELLS = max(0, int(os.getenv("ANALYSIS_SYNC_CELLS", "40000") or "0
 # Files above this size are stored immediately and parsed in the background.
 # Small uploads can still return their preview synchronously.
 INLINE_PARSE_BYTES = max(0, int(os.getenv("UPLOAD_INLINE_PARSE_BYTES", "524288") or "0"))
+
+
+def local_mode_enabled():
+    return os.getenv("LOCAL_MODE", "false").lower() == "true"
 analysis_lock = threading.Lock()
 analysis_running: set[str] = set()
 rate = defaultdict(deque)
@@ -144,10 +148,14 @@ async def session_and_limits(request: Request, call_next):
     ):
         return JSONResponse({"detail": "Origin not allowed"}, status_code=403)
     session = request.cookies.get("dataneat_session")
-    try:
-        uuid.UUID(session or "")
-    except ValueError:
-        session = str(uuid.uuid4())
+    local_mode = local_mode_enabled()
+    if local_mode:
+        session = "local"
+    else:
+        try:
+            uuid.UUID(session or "")
+        except ValueError:
+            session = str(uuid.uuid4())
     request.state.session = session
     request.state.user = None
     path = request.url.path
@@ -217,7 +225,7 @@ async def session_and_limits(request: Request, call_next):
                 logging.getLogger(__name__).warning("Usage counter could not be recorded")
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    if request.cookies.get("dataneat_session") != session:
+    if not local_mode and request.cookies.get("dataneat_session") != session:
         response.set_cookie(
             "dataneat_session",
             session,
@@ -278,6 +286,8 @@ def establish_auth(body: AuthSession):
 
 @app.get("/api/auth/me")
 def current_account(request: Request):
+    if local_mode_enabled():
+        return {"email": "Local workspace", "admin": False}
     if not request.state.user:
         raise HTTPException(401, "Please sign in to continue.")
     return {"email": request.state.user["email"], "admin": identity.administrator(request.state.user)}
@@ -494,13 +504,15 @@ async def upload(
     record = {
         "id": str(uuid.uuid4()),
         "session": request.state.session,
-        "account_owner": request.state.user["id"] if request.state.user else None,
+        "account_owner": ("local" if local_mode_enabled() else (request.state.user["id"] if request.state.user else None)),
         "created": time.time(),
         "filename": filename,
         "original_bytes": bytes(data),
         "sheet": sheet,
         "metadata": metadata,
     }
+    if local_mode_enabled():
+        record.update(saved_to_account=True, saved_name=filename, saved_at=record["created"])
     if df is not None:
         record["df"] = df
     if pending:
@@ -562,7 +574,7 @@ def restore_workspace(file_id: str, request: Request):
 
 
 def file_storage_status(record):
-    return {"saved": bool(record.get("saved_to_account")), "saved_name": record.get("saved_name"), "expires_at": store.expires_at(record)}
+    return {"saved": bool(record.get("saved_to_account")), "saved_name": record.get("saved_name"), "expires_at": store.expires_at(record), "local_mode": local_mode_enabled()}
 
 
 @app.get("/api/files/{file_id}/preview")

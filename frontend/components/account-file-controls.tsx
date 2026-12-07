@@ -11,6 +11,7 @@ export type FileStorageStatus = {
   expires_at?: number | null;
   account_enabled?: boolean;
   signed_in?: boolean;
+  local_mode?: boolean;
 };
 
 export function AccountFileControls({ fileId, onChange, disabled = false }: {
@@ -27,12 +28,14 @@ export function AccountFileControls({ fileId, onChange, disabled = false }: {
   onChangeRef.current = onChange;
   const generation = useRef(0);
   const loadStatus = useCallback(async () => {
-    const config = await api<{ enabled: boolean }>("/auth/config");
-    if (!config.enabled) return { saved: false, account_enabled: false, signed_in: false } as FileStorageStatus;
-    try { await api<{ email: string }>("/auth/me"); }
-    catch { return { saved: false, account_enabled: true, signed_in: false } as FileStorageStatus; }
+    const config = await api<{ enabled: boolean; local_mode?: boolean }>("/auth/config");
+    if (!config.enabled && !config.local_mode) return { saved: false, account_enabled: false, signed_in: false } as FileStorageStatus;
+    if (!config.local_mode) {
+      try { await api<{ email: string }>("/auth/me"); }
+      catch { return { saved: false, account_enabled: true, signed_in: false } as FileStorageStatus; }
+    }
     const current = await api<FileStorageStatus>(`/account/files/${encodeURIComponent(fileId)}/status`);
-    return { ...current, account_enabled: true, signed_in: true };
+    return { ...current, account_enabled: true, signed_in: true, local_mode: Boolean(config.local_mode) };
   }, [fileId]);
   useEffect(() => {
     const current = ++generation.current;
@@ -62,16 +65,16 @@ export function AccountFileControls({ fileId, onChange, disabled = false }: {
     <div className="account-file-storage-row">
       <span className={`account-file-storage-state${status?.saved ? " saved" : ""}`}>
         {status?.saved ? <Check size={14} /> : <Clock3 size={14} />}
-        {loading ? "Checking file storage…" : status?.saved ? "Saved to your account" : status ? "Temporary · 24 hours" : "Storage status unavailable"}
+        {loading ? "Checking file storage…" : status?.saved ? (status.local_mode ? "Saved on this device" : "Saved to your account") : status ? "Temporary · 24 hours" : "Storage status unavailable"}
       </span>
       {!loading && status?.signed_in && (status.saved ? <>
         <a href="/files" target="_blank" rel="noopener noreferrer"><FolderOpen size={13} /> My files</a>
-        <button className="account-file-text-button" disabled={busy || disabled} onClick={() => setConfirmTemporary(!confirmTemporary)}>Make temporary</button>
+        {!status.local_mode && <button className="account-file-text-button" disabled={busy || disabled} onClick={() => setConfirmTemporary(!confirmTemporary)}>Make temporary</button>}
       </> : <button className="button outline account-file-save" disabled={busy || disabled} onClick={() => void changeRetention(true)}><Save size={13} />{busy ? "Saving…" : "Save to my files"}</button>)}
       {!loading && status?.account_enabled && !status.signed_in && <a className="account-file-login" href="/login" target="_blank" rel="noopener noreferrer">Sign in to save</a>}
       {!loading && status && !status.account_enabled && <button className="button outline account-file-save" disabled title="Account saving needs Google sign-in setup"><Save size={13} /> Save to my files</button>}
     </div>
-    {!loading && status?.saved && <p className="account-file-hint">Original, current copy, and cleaning history are saved. Further changes are saved with this file. No automatic expiry.</p>}
+    {!loading && status?.saved && <p className="account-file-hint">{status.local_mode ? "Original, current copy and cleaning history are saved on this device. No automatic expiry." : "Original, current copy, and cleaning history are saved. Further changes are saved with this file. No automatic expiry."}</p>}
     {!loading && status && !status.account_enabled && <p className="account-file-hint">Account saving needs Google sign-in setup. <a href="/files" target="_blank" rel="noopener noreferrer">About My files</a></p>}
     {confirmTemporary && <div className="account-file-confirm" role="group" aria-label="Make file temporary">
       <p>Remove this file from My files? It will expire 24 hours from now.</p>

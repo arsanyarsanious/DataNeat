@@ -28,7 +28,8 @@ def configuration():
     parsed = urlparse(url)
     valid = public_key and parsed.scheme == "https" and (parsed.hostname or "").endswith(".supabase.co") and not parsed.username and parsed.path in ("", "/")
     return {"enabled": bool(url or key), "url": url if valid else "", "publishable_key": key if valid else "",
-            "google_enabled": os.getenv("GOOGLE_SIGN_IN_ENABLED", "false").lower() == "true"}
+            "google_enabled": os.getenv("GOOGLE_SIGN_IN_ENABLED", "false").lower() == "true",
+            "local_mode": os.getenv("LOCAL_MODE", "false").lower() == "true"}
 
 
 def verify(token):

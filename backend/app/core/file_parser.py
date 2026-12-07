@@ -11,10 +11,10 @@ import pandas as pd
 from charset_normalizer import from_bytes
 from openpyxl import load_workbook
 
-MAX_ROWS = max(1, min(100000, int(os.getenv("MAX_UPLOAD_ROWS", "100000"))))
-MAX_COLUMNS = max(1, min(200, int(os.getenv("MAX_UPLOAD_COLUMNS", "200"))))
+MAX_ROWS = max(1, min(5000000, int(os.getenv("MAX_UPLOAD_ROWS", "100000"))))
+MAX_COLUMNS = max(1, min(1000, int(os.getenv("MAX_UPLOAD_COLUMNS", "200"))))
 MAX_INSPECT_SHEETS = 1000
-MAX_WORKBOOK_EXPANDED_BYTES = 100 * 1024 * 1024
+MAX_WORKBOOK_EXPANDED_BYTES = max(1, int(os.getenv("MAX_WORKBOOK_EXPANDED_MB", "100"))) * 1024 * 1024
 
 
 def _formula_result_metadata(archive, selected):

@@ -49,7 +49,7 @@ The app is intentionally more “careful data review” than “one-click magic�
 | Live limits | 5 MiB upload, 15,000 rows, 75 columns, 250,000-cell analysis budget, 300 MB snapshot budget, 200 stored records; 30 saved files / 40 MiB per account |
 | Live auth | Supabase enabled, Google sign-in enabled; `REQUIRE_AUTH=true` fail-closed guard deployed; public share routes only auth bypass |
 | Live deployment | **Behind GitHub main.** P0 security patch (2026-11-25), skeleton static build (2026-11-27) and fast-upload/async-parse patch (2026-12-02) are deployed. The full merged backend (workflow/add-in/etc.) is still not deployed. Live health returns only status/limits. |
-| Backend tests | **742 passed** (41 test files), including P0 auth-guard and diagnostics-removal tests |
+| Backend tests | **743 passed** (41 test files), including P0 auth-guard and diagnostics-removal tests |
 | Frontend | TypeScript + `CLOUDFLARE_EXPORT=1` production build last passed after the history merge; Excel add-in has no frontend build step |
 | Excel add-in | Tier L **read-only preview** implemented locally. Real Excel task pane loads and analysis works; highlighting is implemented but was blocked on this machine by unlicensed Excel / Protected View. Not installed for other users yet. |
 | Excel on the web | Analyze works in Excel web (sheet with 5,555 rows / 36 columns returned 31,823 issue cells). Highlight initially hit Office’s request-payload limit because thousands of ranges were sent in one sync; fill/backup/clear are now batched 200 ranges per sync. Retest highlight pending. |
@@ -337,9 +337,7 @@ These decisions are audit/undoable but excluded from transferable recipes.
   colors and 3px active rail match; fade-out measured; no hydration errors.
   Details: `docs/loading-skeleton.md`.
 
-### 3.17 Excel add-in (Tier L preview — new)
-
-- `excel-addin/` at repo root; Windows-only local companion.
+### 3.17 Excel add-in (Tier L preview — new)- `excel-addin/` at repo root; Windows-only local companion.
 - `manifest.xml` is the base manifest; `run.ps1` generates
   `generated/manifest.local.xml` with the current tokenized task-pane URL.
   `ADDIN_TOKEN` is generated/persisted in `generated/addin-token.txt`; delete
@@ -399,6 +397,28 @@ These decisions are audit/undoable but excluded from transferable recipes.
     fill backup, and clear/restore are now processed in **200-range batches**
     with a sync after each batch. Reopen the task pane and retest.
   - See `docs/excel-addin-web.md`.
+
+---
+
+### 3.18 Local Windows application (2026-12-07)
+
+- New `local/` runtime gives a personal offline app on this PC:
+  `Start DataNeat.vbs` → `local/start.ps1` → loopback FastAPI + static frontend
+  at `http://127.0.0.1:8765/` (next free port if occupied).
+- `local/setup.ps1` creates `local/.venv` (Python 3.12 preferred, 3.13 fallback)
+  and installs the backend locks; uses the existing `frontend/out` build.
+  `Stop DataNeat.vbs`, `local/stop.ps1` and `local/backup.ps1` handle lifecycle
+  and backups. `local/README.md` and `docs/local-app.md` document it.
+- Local defaults: **250 MB upload, 500k rows, 200 columns, 10m cells, 20 GB
+  data, 1,000 local files, 2 workers**, local storage only. Parser clamps and
+  expanded-XLSX ceiling were raised; `LOCAL_MODE=true` uses a stable local
+  session, saves uploads to the local library, and disables cloud/auth.
+- Loopback-only; no Supabase, tunnel or cloud storage. No “Local mode” header
+  was added, per owner request.
+- Verified: launcher starts/stops, health reports 250/500k/200, `auth/config`
+  reports `local_mode`, local file library save/list/delete works, workspace and
+  files pages load with no login/account-setup prompt, and the full backend
+  suite is **743 passed**. Setup/portable installer is the remaining phase.
 
 ---
 
@@ -701,7 +721,7 @@ $env:STORAGE_DIR = "$tmp\test-store"
 & "$venv\Scripts\python.exe" -m pytest "$project\backend\tests" -q `
   -p no:cacheprovider --basetemp="$tmp\pytest-run"
 ```
-Latest: **742 passed** (2 pre-existing deprecation warnings).
+Latest: **743 passed** (2 pre-existing deprecation warnings).
 
 ### 6.2 Frontend typecheck/build
 
@@ -992,6 +1012,7 @@ Known environment quirks:
 - `docs/percentage-scale.md` — Phase A decisions
 - `docs/issue-corrections.md` — per-issue menu relevance
 - `SECURITY_AUDIT.md` — current security findings, authorization test evidence and remediation order
+- `local/` + `docs/local-app.md` — offline Windows runtime, setup, limits, backup
 - `PROJECT_CONTEXT.md` — chronological product history
 
 ## 12. Quick reference
@@ -1002,8 +1023,11 @@ Known environment quirks:
 | Branch/commit | `main` / latest commit (see `git log`) |
 | Live | https://arsany.pythonanywhere.com/ |
 | Local project | `C:\Users\Arsany Arsanious\Desktop\DataNeat-Portable` |
+| Local app | `Start DataNeat.vbs` → `http://127.0.0.1:8765/` |
+| Local data | `%LOCALAPPDATA%\DataNeat\data` (override `DATANEAT_DATA`) |
+| Local limits | 250 MB / 500k rows / 200 columns / 10m cells / 20 GB |
 | Backend venv | `C:\Users\Arsany Arsanious\Documents\deepseek-harness\default-workspace\dnvenv` |
-| Backend tests | 742 passed |
+| Backend tests | 743 passed |
 | API health (live) | `/api/health` returns status/limits only (no disk fields) |
 | Auth guard | `REQUIRE_AUTH=true` in live config; fail-closed if Supabase is missing |
 | Add-in token | `excel-addin\generated\addin-token.txt`; matches generated local/web manifests |

@@ -353,3 +353,12 @@ Backend suite: **61 passed**, including full-column add/remove/no-change behavio
 - Type inference samples 2,000 values and semantic detection 1,000; 225k×15 CSV profiling locally dropped from ~37–50s to ~14s.
 - Live temp-account measurement after deployment: CSV 1.86 MiB upload **7.1s** (was 14.0s), XLSX 0.74 MiB **2.5s** (was 18.5s then 422), CSV analysis ready **35.8s** (was 117.6s). Wide XLSX summaries remain CPU-bound.
 - Deployed the patched backend/core files and rebuilt static frontend; health and public routes verified.
+## December 7, 2026 — Local Windows application
+
+- Added local/ launcher/setup/stop/backup scripts; Start DataNeat.vbs now starts the native app instead of Docker.
+- Local mode uses loopback only, a stable local session, local library persistence, no Supabase/cloud/auth, and data under %LOCALAPPDATA%\DataNeat\data.
+- Limits raised to 250 MB / 500k rows / 200 columns / 10m cells / 20 GB local data; parser row/column clamps and expanded-XLSX ceiling raised.
+- Verified local launcher start/stop; health 250/500k/200; auth config local_mode; local library save/list/delete; workspace/files load with no login or account setup; workspace/files browser errors none.
+- Full backend suite **743 passed**; TypeScript and static build passed.
+- No “Local mode” header was added, per owner request.
+- Portable embedded-Python package/installer remains a follow-up phase.
