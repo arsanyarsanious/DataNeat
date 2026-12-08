@@ -648,3 +648,7 @@ Validation: 678 backend tests passed on the integrated changes; 45 focused tests
   %LOCALAPPDATA%\Programs\DataNeat, and uses the DataNeat brand mark
   (rontend/app/icon.svg) for the exe/window/shortcut icon. Installed app
   verified; no project folder or Python needed at runtime.
+- Single-file portable DataNeat-Portable.exe (~142 MB) built with
+  local/DataNeatOneFile.spec; verified independently. Installed app remains
+  the one-folder build for faster startup. Packaged exe CSV upload/profile/
+  library validation passed.

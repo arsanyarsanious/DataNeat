@@ -104,9 +104,17 @@ example `MAX_UPLOAD_MB`, `MAX_UPLOAD_ROWS`, `MAX_UPLOAD_COLUMNS`,
 
 ## Packaging status
 
-The standalone Windows executable is built and installed on this device:
-`%LOCALAPPDATA%\Programs\DataNeat\DataNeat.exe`, with a brand icon and
-Desktop/Start Menu shortcuts. It bundles Python, FastAPI, the cleaning engine,
-pandas/scikit-learn and the static frontend; WebView2 is provided by Windows.
-The executable is unsigned, so SmartScreen may warn on a new PC. A signed
-single-file installer is a later distribution step.
+Two executable builds are available:
+
+- **Installed app (recommended):** `%LOCALAPPDATA%\Programs\DataNeat\DataNeat.exe`
+  plus its runtime folder. Fast startup, brand icon, Desktop/Start Menu
+  shortcuts. Built by `local\build_exe.ps1 -Install`.
+- **Single-file portable:** `local\dist\DataNeat-Portable.exe` (about 142 MB).
+  Copy it anywhere and double-click; the first start takes longer while the
+  bundle extracts. Built by `local\build_exe.ps1 -Portable`.
+
+Both bundle Python, FastAPI, pandas/scikit-learn, pywebview/WebView2 support and
+the static frontend, and use the DataNeat brand mark from
+`frontend\app\icon.svg`. The installed app needs no Python or project folder.
+The executables are unsigned, so SmartScreen may warn on a new PC. A signed
+installer is a later distribution step.

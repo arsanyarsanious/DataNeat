@@ -41,4 +41,5 @@ excel-addin/generated/
 # Local executable build artifacts
 local/dist/
 local/build/
+local/build-onefile/
 local/DataNeat.spec.bak

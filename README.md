@@ -38,6 +38,8 @@ The app opens directly on the Data cleaner workspace in a native WebView2 window
 
 Set `DATANEAT_DATA` before launching to use another folder. Run `local\backup.ps1` to create a zip backup. Saved files appear under **My files** and stay on this device with their cleaning history.
 
+For a single-file portable copy, build with `local\build_exe.ps1 -Portable`; it produces `local\dist\DataNeat-Portable.exe` (larger, slower first launch, but copyable anywhere). The installed app uses the faster one-folder build.
+
 Local limits are **250 MB uploads, 500,000 rows, 200 columns, 10,000,000 cells**, with a 20 GB data budget. Large/wide sheets are accepted asynchronously and can take minutes to profile; the UI shows the preparation state. See [docs/local-app.md](docs/local-app.md) for setup, limits, performance, data, backup and security details.
 
 The older Docker workflow remains in `Start-DataNeat.ps1`/`docker-compose.yml` for hosted-style development. `local\start.ps1` remains a browser-based fallback; the installed app uses `local\app.py` and WebView2.

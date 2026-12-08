@@ -411,6 +411,8 @@ These decisions are audit/undoable but excluded from transferable recipes.
   `%LOCALAPPDATA%\Programs\DataNeat`; it bundles Python, FastAPI, pandas/
   scikit-learn and the static frontend, so it needs no project folder or Python.
   Its icon is the actual DataNeat mark from `frontend/app/icon.svg`.
+  A single-file portable build (`local/build_exe.ps1 -Portable`) produces
+  `local/dist/DataNeat-Portable.exe` (~142 MB, slower extraction on first start).
   `Start DataNeat.vbs` prefers the installed exe; `Stop DataNeat.vbs` stops it.
   `local/start.ps1` remains a browser fallback.
 - `local/setup.ps1` creates `local/.venv` (Python 3.12 preferred, 3.13 fallback),
@@ -427,7 +429,9 @@ These decisions are audit/undoable but excluded from transferable recipes.
 - Verified: installed standalone `DataNeat.exe` opens the native workspace with no browser/menu, uses the brand icon, needs no Python/project folder; launcher starts/stops, health reports 250/500k/200, `auth/config`
   reports `local_mode`, local file library save/list/delete works, workspace and
   files pages load with no login/account-setup prompt, and the full backend
-  suite is **743 passed**. Setup/portable installer is the remaining phase.
+  suite is **743 passed**. Packaged exe upload/analysis verified; installed and
+  single-file portable builds both tested. A signed installer is the remaining
+  distribution step.
 
 ---
 
