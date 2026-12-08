@@ -406,8 +406,13 @@ These decisions are audit/undoable but excluded from transferable recipes.
   native app:** `Install DataNeat.vbs` creates Desktop/Start Menu shortcuts to
   `local/app.py`, which starts the loopback FastAPI server and opens a
   pywebview/WebView2 window directly on `/workspace/` (no browser chrome, no
-  menu bar, maximized). `Start DataNeat.vbs` opens it without the shortcut;
-  `Stop DataNeat.vbs` stops it. `local/start.ps1` remains a browser fallback.
+  menu bar). The packaged `DataNeat.exe` is built by `local/build_exe.ps1`
+  (PyInstaller spec `local/DataNeat.spec`) and installed under
+  `%LOCALAPPDATA%\Programs\DataNeat`; it bundles Python, FastAPI, pandas/
+  scikit-learn and the static frontend, so it needs no project folder or Python.
+  Its icon is the actual DataNeat mark from `frontend/app/icon.svg`.
+  `Start DataNeat.vbs` prefers the installed exe; `Stop DataNeat.vbs` stops it.
+  `local/start.ps1` remains a browser fallback.
 - `local/setup.ps1` creates `local/.venv` (Python 3.12 preferred, 3.13 fallback),
   installs backend locks plus pywebview; uses the existing `frontend/out` build.
   `local/install.ps1`/`Install DataNeat.vbs` creates shortcuts, `local/stop.ps1`
@@ -419,7 +424,7 @@ These decisions are audit/undoable but excluded from transferable recipes.
   session, saves uploads to the local library, and disables cloud/auth.
 - Loopback-only; no Supabase, tunnel or cloud storage. No “Local mode” header
   was added, per owner request.
-- Verified: native WebView2 window opens on the workspace with no browser/menu, shortcut installed; launcher starts/stops, health reports 250/500k/200, `auth/config`
+- Verified: installed standalone `DataNeat.exe` opens the native workspace with no browser/menu, uses the brand icon, needs no Python/project folder; launcher starts/stops, health reports 250/500k/200, `auth/config`
   reports `local_mode`, local file library save/list/delete works, workspace and
   files pages load with no login/account-setup prompt, and the full backend
   suite is **743 passed**. Setup/portable installer is the remaining phase.

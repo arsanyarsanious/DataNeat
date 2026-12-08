@@ -1,37 +1,39 @@
 """Native Windows shell for DataNeat Local.
 
-Starts the local FastAPI server on loopback, opens a WebView2 window via
-pywebview and stops the server when the window closes. No browser tab, cloud
-service or login is used.
+Runs the FastAPI backend in a background thread, opens a WebView2 window via
+pywebview and stops the server when the window closes. The same file runs from
+source and inside the packaged DataNeat.exe.
 """
 import ctypes
+import logging
 import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent.parent
+FROZEN = bool(getattr(sys, "frozen", False))
+MEIPASS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 DATA = Path(os.environ.get("DATANEAT_DATA") or (Path(os.environ["LOCALAPPDATA"]) / "DataNeat" / "data"))
 TMP = DATA / "tmp"
-STATIC = ROOT / "frontend" / "out"
-BACKEND = ROOT / "backend"
-PYTHON = Path(sys.executable)
+BACKEND = MEIPASS / "backend"
+STATIC = MEIPASS / "frontend" / "out"
 LOG = DATA / "app-server.log"
 PID_FILE = DATA / "server.pid"
-PORT_FILE = DATA / "server.port"
 APP_PID_FILE = DATA / "app.pid"
+ICON = MEIPASS / "local" / "dataneat.ico"
 
 
 def message(text, title="DataNeat"):
     try:
         ctypes.windll.user32.MessageBoxW(None, str(text), title, 0x10)
     except Exception:
-        print(text, file=sys.stderr)
+        pass
 
 
 def free_port():
@@ -40,62 +42,90 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def wait_health(url, process, timeout=45):
+def process_alive(pid):
+    try:
+        result = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return str(pid) in result.stdout
+    except Exception:
+        return False
+
+
+def wait_health(url, timeout=45):
     target = url.rstrip("/") + "/api/health"
     deadline = time.time() + timeout
     while time.time() < deadline:
-        if process.poll() is not None:
-            return False
         try:
             with urllib.request.urlopen(target, timeout=2) as response:
                 if response.status == 200:
                     return True
         except (urllib.error.URLError, OSError):
             pass
-        time.sleep(0.4)
+        time.sleep(0.3)
     return False
 
 
-def stop_process(process):
-    if process is None or process.poll() is not None:
-        return
-    try:
-        subprocess.run(
-            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-            capture_output=True,
-            timeout=10,
-        )
-    except Exception:
-        try:
-            process.terminate()
-        except Exception:
-            pass
+def start_server(port):
+    """Start uvicorn inside this process and return (server, thread).
+
+    A background thread avoids requiring a second Python interpreter in the
+    frozen executable. PyInstaller already contains the backend and all data
+    science dependencies.
+    """
+    sys.path.insert(0, str(BACKEND))
+    os.chdir(str(BACKEND))
+    import uvicorn
+
+    config = uvicorn.Config(
+        "app.main:app",
+        host="127.0.0.1",
+        port=port,
+        log_config=None,
+        access_log=False,
+        workers=1,
+    )
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, name="dataneat-server", daemon=True)
+    thread.start()
+    return server, thread
+
+
+def stop_server(server, thread):
+    if server is not None:
+        server.should_exit = True
+    if thread is not None:
+        thread.join(timeout=8)
 
 
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
     TMP.mkdir(parents=True, exist_ok=True)
     if not (STATIC / "index.html").exists():
-        message("The frontend build is missing. Run Setup DataNeat.vbs first.")
-        return 1
-    if not (PYTHON.parent / "python.exe").exists():
-        message("DataNeat's local Python environment is missing. Run Setup DataNeat.vbs.")
+        message("The DataNeat frontend is missing from this build. Rebuild or reinstall DataNeat.")
         return 1
 
     if PID_FILE.exists():
         try:
             old_pid = int(PID_FILE.read_text().strip())
-            old = subprocess.run(
-                ["tasklist", "/FI", f"PID eq {old_pid}"],
-                capture_output=True,
-                text=True,
-            ).stdout
-            if str(old_pid) in old:
+            if old_pid != os.getpid() and process_alive(old_pid):
                 message("DataNeat is already running. Close the existing DataNeat window first.")
                 return 0
         except Exception:
             pass
         PID_FILE.unlink(missing_ok=True)
+
+    log = open(LOG, "a", encoding="utf-8", buffering=1)
+    sys.stdout = log
+    sys.stderr = log
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=log,
+    )
 
     port = free_port()
     env = os.environ.copy()
@@ -132,44 +162,29 @@ def main():
             "USAGE_DB_PATH": str(DATA / "usage.sqlite3"),
         }
     )
-    log = open(LOG, "ab", buffering=0)
-    process = subprocess.Popen(
-        [
-            str(PYTHON),
-            "-m",
-            "uvicorn",
-            "app.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-            "--workers",
-            "1",
-        ],
-        cwd=str(BACKEND),
-        env=env,
-        stdout=log,
-        stderr=subprocess.STDOUT,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    PID_FILE.write_text(str(process.pid), encoding="ascii")
-    PORT_FILE.write_text(str(port), encoding="ascii")
-    APP_PID_FILE.write_text(str(os.getpid()), encoding="ascii")
+    os.environ.update(env)
+
+    server = None
+    thread = None
     base_url = f"http://127.0.0.1:{port}"
     url = base_url + "/workspace/"
     webview_storage = DATA / "webview"
     webview_storage.mkdir(parents=True, exist_ok=True)
-    icon = ROOT / "local" / "dataneat.ico"
 
     try:
-        if not wait_health(base_url, process):
+        server, thread = start_server(port)
+        PID_FILE.write_text(str(os.getpid()), encoding="ascii")
+        APP_PID_FILE.write_text(str(os.getpid()), encoding="ascii")
+
+        if not wait_health(base_url):
             message(f"DataNeat did not start. See {LOG}")
             return 1
+
         try:
             import webview
         except Exception as error:
             message(
-                "The native window component is missing. Run Setup DataNeat.vbs to install it.\n\n"
+                "The native window component is missing. Reinstall DataNeat.\n\n"
                 + str(error)
             )
             return 1
@@ -191,13 +206,12 @@ def main():
             private_mode=False,
             storage_path=str(webview_storage),
             menu=[],
-            icon=str(icon) if icon.exists() else None,
+            icon=str(ICON) if ICON.exists() else None,
         )
         return 0
     finally:
-        stop_process(process)
+        stop_server(server, thread)
         PID_FILE.unlink(missing_ok=True)
-        PORT_FILE.unlink(missing_ok=True)
         APP_PID_FILE.unlink(missing_ok=True)
         try:
             log.close()
@@ -206,4 +220,9 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        logging.exception("DataNeat failed to start")
+        message(f"DataNeat failed to start:\n\n{error}")
+        raise

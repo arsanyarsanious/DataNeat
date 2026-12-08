@@ -363,3 +363,4 @@ Backend suite: **61 passed**, including full-column add/remove/no-change behavio
 - No “Local mode” header was added, per owner request.
 - Portable embedded-Python package/installer remains a follow-up phase.
 - Native app verified 2026-12-07: pywebview/WebView2 window titled DataNeat opens directly on /workspace/, no browser chrome/menu, with local file UI and 250 MB / 500k / 200 limits. Desktop and Start Menu shortcuts installed via Install DataNeat.vbs; closing the window stops the server. Browser fallback remains local/start.ps1.
+- Standalone exe verified 2026-12-08: DataNeat.exe built with PyInstaller, installed under %LOCALAPPDATA%\Programs\DataNeat, launches the native workspace without project folder/Python, health reports 250/500k/200, and the exe/shortcut icon is the actual DataNeat brand mark from rontend/app/icon.svg.

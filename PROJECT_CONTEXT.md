@@ -642,3 +642,9 @@ Validation: 678 backend tests passed on the integrated changes; 45 focused tests
   DataNeat.vbs creates Desktop/Start Menu shortcuts and an app icon. Start
   DataNeat.vbs opens the native window; browser fallback remains
   local/start.ps1. Verified native window on this device, no browser chrome.
+- Standalone DataNeat.exe built 2026-12-08 with PyInstaller from
+  local/DataNeat.spec. It bundles Python 3.13, FastAPI, pandas/scikit-learn,
+  pywebview/WebView2 and the frontend, installs to
+  %LOCALAPPDATA%\Programs\DataNeat, and uses the DataNeat brand mark
+  (rontend/app/icon.svg) for the exe/window/shortcut icon. Installed app
+  verified; no project folder or Python needed at runtime.

@@ -19,15 +19,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\local\setup.ps1
 
 ## Install / open / stop
 
-Double-click **Install DataNeat.vbs** once. It creates shortcuts named
-**DataNeat** on the Desktop and Start Menu, with the app icon.
+Build and install the standalone executable:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\local\build_exe.ps1 -Install
+```
+
+This produces `local\dist\DataNeat\DataNeat.exe`, copies the bundled app to
+`%LOCALAPPDATA%\Programs\DataNeat`, embeds the DataNeat brand icon (the same
+three-shape mark as `frontend\app\icon.svg`) and creates **DataNeat** shortcuts
+on the Desktop and Start Menu.
 
 Open **DataNeat**. The native window starts the local server, opens directly on
-the Data cleaner workspace and stops the server when the window closes.
+the Data cleaner workspace and stops the server when the window closes. The
+installed executable is standalone: it does not need Python or the project
+folder.
 
-- **Start DataNeat.vbs** — open the native app without the installed shortcut.
+- **Start DataNeat.vbs** — open the installed app (falls back to the local
+  launcher if the exe is missing).
 - **Stop DataNeat.vbs** — stop the local server if needed.
-- **local\uninstall.ps1** — remove the shortcuts without deleting your data.
+- **local\uninstall.ps1** — remove the installed app and shortcuts; your data is
+  preserved.
 - **local\start.ps1** — browser fallback for development (`-NoBrowser`
   available).
 
@@ -92,7 +104,9 @@ example `MAX_UPLOAD_MB`, `MAX_UPLOAD_ROWS`, `MAX_UPLOAD_COLUMNS`,
 
 ## Packaging status
 
-This is the working installed local app on this device. The remaining
-distribution work is a portable embedded-Python/installer build so a target PC
-does not need Python installed first. The setup/installer shortcuts here avoid
-Docker and the cloud.
+The standalone Windows executable is built and installed on this device:
+`%LOCALAPPDATA%\Programs\DataNeat\DataNeat.exe`, with a brand icon and
+Desktop/Start Menu shortcuts. It bundles Python, FastAPI, the cleaning engine,
+pandas/scikit-learn and the static frontend; WebView2 is provided by Windows.
+The executable is unsigned, so SmartScreen may warn on a new PC. A signed
+single-file installer is a later distribution step.

@@ -21,10 +21,16 @@ First time:
    powershell -NoProfile -ExecutionPolicy Bypass -File .\local\setup.ps1
    ```
    This creates `local\.venv`, installs the backend dependencies and the native WebView2 shell.
-2. Double-click **Install DataNeat.vbs** once to add the **DataNeat** shortcut to the Desktop and Start Menu (or run `local\install.ps1`).
-3. Open **DataNeat** from that shortcut, or double-click **Start DataNeat.vbs**.
+2. Build and install the standalone app:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\local\build_exe.ps1 -Install
+   ```
+   This creates `local\dist\DataNeat\DataNeat.exe` and installs it to
+   `%LOCALAPPDATA%\Programs\DataNeat` with the DataNeat brand icon and shortcuts.
+3. Open **DataNeat** from the Desktop or Start Menu. The standalone app does not
+   need Python or this project folder after installation.
 
-The app opens directly on the Data cleaner workspace. Stop it with **Stop DataNeat.vbs** or by closing the window. Data is stored in:
+The app opens directly on the Data cleaner workspace in a native WebView2 window. Stop it with **Stop DataNeat.vbs** or by closing the window. Data is stored in:
 
 ```text
 %LOCALAPPDATA%\DataNeat\data

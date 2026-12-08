@@ -37,3 +37,8 @@ frontend/out/
 
 # Generated Excel-add-in tunnel manifests (temporary public URLs)
 excel-addin/generated/
+
+# Local executable build artifacts
+local/dist/
+local/build/
+local/DataNeat.spec.bak
