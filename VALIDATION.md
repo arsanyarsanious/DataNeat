@@ -365,3 +365,8 @@ Backend suite: **61 passed**, including full-column add/remove/no-change behavio
 - Native app verified 2026-12-07: pywebview/WebView2 window titled DataNeat opens directly on /workspace/, no browser chrome/menu, with local file UI and 250 MB / 500k / 200 limits. Desktop and Start Menu shortcuts installed via Install DataNeat.vbs; closing the window stops the server. Browser fallback remains local/start.ps1.
 - Standalone exe verified 2026-12-08: DataNeat.exe built with PyInstaller, installed under %LOCALAPPDATA%\Programs\DataNeat, launches the native workspace without project folder/Python, health reports 250/500k/200, and the exe/shortcut icon is the actual DataNeat brand mark from rontend/app/icon.svg.
 - Packaged engine verified 2026-12-08: installed DataNeat.exe accepted a CSV upload, produced a ready profile/workspace, listed it in the local My files library and deleted it. The single-file DataNeat-Portable.exe (~142 MB) launched independently from a temporary data folder, served health at 250 MB / 500k / 200, opened a DataNeat window and shut down cleanly.
+## December 9, 2026 — Replace all values in a column
+
+- Added whole-column replacement through Column settings and the cell-panel scope, with preview, explicit apply, audit, undo and recipe support.
+- Backend legacy/current workflow support for eplace scope column; imputation readiness guard intentionally skipped for the deliberate whole-column replacement.
+- UI verified end-to-end (plan preview → apply → history); full backend suite **744 passed**; TypeScript and static build passed.

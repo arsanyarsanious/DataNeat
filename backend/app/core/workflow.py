@@ -659,7 +659,7 @@ def apply_decision(record, decision, step_id=None, revision=None, check=lambda: 
                 warnings = detail.get("warnings", [])
         finally:
             ACTIVE_MARKERS.reset(token)
-        if body.action == "replace" and enforce_imputation_readiness:
+        if body.action == "replace" and body.scope != "column" and enforce_imputation_readiness:
             targets = body.parameters["columns"] if body.scope == "issue_columns" else [body.column]
             for name in targets:
                 check()
@@ -787,7 +787,7 @@ def recipe_from(record, name="My cleaning recipe"):
             continue  # Row-specific judgements do not transfer to another dataset.
         if decision["kind"] == "fix":
             body = decision["body"]
-            if body["scope"] not in ("column", "values", "invalid_dates", "issue") or body["action"] == "replace" and body["scope"] != "values":
+            if body["scope"] not in ("column", "values", "invalid_dates", "issue") or body["action"] == "replace" and body["scope"] not in ("values", "column"):
                 continue
         steps.append(decision)
     return Recipe(name=name, steps=steps, source_columns=list(record["df"].columns)).model_dump()

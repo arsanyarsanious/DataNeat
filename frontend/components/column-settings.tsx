@@ -20,7 +20,7 @@ type Draft = {id:string;label:string;step:Step};
 type Entry = {action:string;column:string;changed_cells:number;examples:{row_index:number;before:unknown;after:unknown}[];warnings:string[];imputation?:{imputed_count:number;missing_before:number;missing_after:number;distribution_before?:{numeric?:{mean:number;median:number;std:number};frequencies?:{value:string;count:number}[]};distribution_after?:{numeric?:{mean:number;median:number;std:number};frequencies?:{value:string;count:number}[]}}};
 type Review = {changed_cells:number;operations:Entry[]};
 const stat = (value: number | null | undefined) => value == null ? "—" : new Intl.NumberFormat("en", {maximumFractionDigits:4}).format(value);
-const actions:Record<string,string>={...formatActions,normalize_time:"Clock time (12 / 24 hour)",normalize_duration:"Elapsed duration",normalize_capitalization:"Capitalization",normalize_dates:"Date format",resolve_invalid_dates:"Clear invalid dates",normalize_boolean:"Boolean labels",normalize_numeric:"Numeric values",normalize_currency:"Currency notation",normalize_percentage:"Percentages / ratios",normalize_phone:"Phone numbers",normalize_symbols:"Symbols / units",impute_missing_values:"Fill missing values",remove_duplicates:"Remove duplicate rows",rename_column:"Rename column"};
+const actions:Record<string,string>={...formatActions,normalize_time:"Clock time (12 / 24 hour)",normalize_duration:"Elapsed duration",normalize_capitalization:"Capitalization",normalize_dates:"Date format",resolve_invalid_dates:"Clear invalid dates",normalize_boolean:"Boolean labels",normalize_numeric:"Numeric values",normalize_currency:"Currency notation",normalize_percentage:"Percentages / ratios",normalize_phone:"Phone numbers",normalize_symbols:"Symbols / units",impute_missing_values:"Fill missing values",replace:"Replace all values",remove_duplicates:"Remove duplicate rows",rename_column:"Rename column"};
 function defaults(action:string):Record<string,unknown>{
   if(action in formatActions)return formatDefaults(action);
   if(action==="impute_missing_values")return {method:"preserve",group_by:[],confirmed:true};
@@ -29,6 +29,7 @@ function defaults(action:string):Record<string,unknown>{
   if(action==="normalize_duration")return {};
   if(action==="normalize_dates")return {interpretation:"preserve",include_time:false,output_format:"YYYY-MM-DD"};
   if(action==="resolve_invalid_dates")return {action:"empty",replacements:{}};
+  if(action==="replace")return {value:""};
   if(action==="remove_duplicates")return {subset:null};
   if(action==="rename_column")return {name:""};
   if(action==="normalize_numeric")return {};
@@ -102,7 +103,7 @@ export function ColumnSettings({fileId,revision,profile,initialColumn,imputation
     if(action==="impute_missing_values"&&["median","group_median"].includes(String(parameters.method))&&["date","datetime"].includes(profile.columns.find(c=>c.column_name===column)?.detected_type||"")&&parameters.date_estimate_acknowledged!==true){setError("Confirm that an estimated date is appropriate before adding date median.");return;}
     if(drafts.some(d=>d.step.kind==="rename")){setError("Apply the queued rename before adding more actions, so later actions use the new column name.");return;}
     if(action==="rename_column"&&(!String(parameters.name||"").trim()||available.includes(String(parameters.name).trim()))){setError("Enter a new, unique column name.");return;}
-    const step:Step=action==="rename_column"?{kind:"rename",column,settings:parameters}:{kind:"fix",body:{revision,column,row_index:0,scope:"column",action,parameters:{...parameters,confirmed:true}}};
+    const step:Step=action==="rename_column"?{kind:"rename",column,settings:parameters}:{kind:"fix",body:{revision,column,row_index:0,scope:"column",action,...(action==="replace"?{value:String(parameters.value??"")}:{}),parameters:{...parameters,confirmed:true}}};
     const draft:Draft={id:editingId||crypto.randomUUID(),label:`${column} · ${actions[action]}`,step};
     const index=editingId?drafts.findIndex(item=>item.id===editingId):-1;
     const next=index<0?[...drafts,draft]:drafts.map(item=>item.id===editingId?draft:item);
@@ -154,6 +155,7 @@ export function ColumnSettings({fileId,revision,profile,initialColumn,imputation
     {action==="normalize_boolean"&&<p>Standardize recognized boolean labels to true/false. Missing and unrecognized values stay unchanged.</p>}
     {action==="normalize_numeric"&&<p>Convert supported numeric text to numbers. Review identifier columns and leading zeros before applying.</p>}
     {action==="resolve_invalid_dates"&&<p>Clear every invalid date in this column. Valid dates, ambiguous dates and existing empty cells are preserved. Use the sheet to correct individual dates.</p>}
+    {action==="replace"&&<><label className="setting">Replacement value<input aria-label="Replacement value for every cell" value={String(parameters.value??"")} maxLength={10000} onChange={e=>change({...parameters,value:e.target.value})}/></label><p>Every row in <strong>{column}</strong> will become this value, including empty cells. Leave the field empty to clear the whole column. Preview the plan and confirm before applying; the original upload is preserved and this step can be undone.</p></>}
     {action==="rename_column"&&<label className="setting">New column name<input value={String(parameters.name||"")} maxLength={512} onChange={e=>change({name:e.target.value})}/></label>}
     {action==="remove_duplicates"&&<><p>Removes complete rows and keeps the first occurrence. Choose comparison columns, or leave all unchecked to compare every column.</p><div className="duplicate-column-choices">{available.map(c=><label key={c}><input type="checkbox" checked={(parameters.subset as string[]|null)?.includes(c)||false} onChange={e=>{const selected=(parameters.subset as string[]|null)||[];const next=e.target.checked?[...selected,c]:selected.filter(v=>v!==c);change({subset:next.length?next:null});}}/>{c}</label>)}</div></>}
     </fieldset><Button disabled={busy||drafts.length>=100||imputationBlocked} onClick={()=>void add()}>{editingId?"Check and update action":"Check and add action to plan"}</Button><p className="column-settings-hint">Review the plan before applying. Actions run in the order shown.{action==="impute_missing_values"&&!readiness.ready?" Existing issues may affect estimates. Review the warning before continuing.":""}</p></>}

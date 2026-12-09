@@ -258,11 +258,13 @@ def propose(df, body, cached_report=None):
         changes=[{"row_index":int(i),"column":name,"before":None,"after":scalar(value)} for name in result.columns if name not in df for i,value in result[name].items() if not missing(value)]
         return result,{"changed_cells":len(changes),"examples":changes[:10],"warnings":["The original column is preserved. Nested objects/lists remain JSON in the new columns. Added columns are included in history and undo."],"imputation":None}
     if body.action == "replace":
-        if body.scope not in ("cell", "matching", "invalid_dates", "issue", "values"):
-            raise ValueError("Manual replacement applies only to the selected cell")
+        if body.scope not in ("cell", "column", "matching", "invalid_dates", "issue", "values"):
+            raise ValueError("Manual replacement applies to selected cells, or to the whole column")
         result = df.copy(deep=True)
         result[column] = result[column].astype(object)
-        if body.scope == "values":
+        if body.scope == "column":
+            result.loc[:, column] = body.value
+        elif body.scope == "values":
             sources = set(body.parameters["source_values"])
             present = {v for v in df[column] if isinstance(v, str) and not missing(v)}
             if not sources.issubset(present) and not body.parameters.get("allow_absent_recipe_values"):
@@ -296,6 +298,8 @@ def propose(df, body, cached_report=None):
         ]
         if body.scope == "values":
             warnings.append("Only the explicitly selected exact text values in this column are unified across all pages.")
+        if body.scope == "column":
+            warnings.append("Every cell in this column, including empty cells, is replaced with the entered value across the entire dataset. The original upload is preserved and the step can be undone.")
         if body.scope == "matching":
             warnings.append("Replaces exact, case-sensitive matches in this column across all pages. Different values and other columns are preserved.")
         if body.scope == "invalid_dates":

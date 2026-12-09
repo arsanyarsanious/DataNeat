@@ -652,3 +652,10 @@ Validation: 678 backend tests passed on the integrated changes; 45 focused tests
   local/DataNeatOneFile.spec; verified independently. Installed app remains
   the one-folder build for faster startup. Packaged exe CSV upload/profile/
   library validation passed.
+## 48. Replace all values in a column — December 9, 2026
+
+- Added a whole-column manual replace action with explicit preview/confirmation,
+  including empty cells and blank-to-clear. Available in Column settings and
+  the cell correction panel. It is recorded as one undoable history step and is
+  transferable in recipes. Backend workflow and legacy routes support
+  eplace with scope="column"; tests updated to **744 passed**.

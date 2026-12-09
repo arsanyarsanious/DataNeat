@@ -149,6 +149,33 @@ def wait(client, key):
     pytest.fail("Job did not complete")
 
 
+def test_replace_all_values_in_column_is_explicit_and_undoable(client):
+    fid, initial = upload(client, b"Name,Salary\nA,10\nB,20\n,30\n")
+    body = {
+        "revision": 0,
+        "column": "Name",
+        "row_index": 0,
+        "scope": "column",
+        "action": "replace",
+        "value": "Unknown",
+        "parameters": {},
+    }
+    preview = client.post(f"/api/files/{fid}/editor/fix", json=body)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["proposal"]["changed_cells"] == 3
+    result = wait(client, job(client, fid, 0, "decision", decision={"kind": "fix", "body": body}))
+    assert result["status"] == "completed", result
+    current = client.get(f"/api/files/{fid}/editor").json()
+    assert [row[0] for row in current["preview"]["rows"]] == ["Unknown", "Unknown", "Unknown"]
+    assert current["changes"][-1]["action"] == "replace"
+    assert current["changes"][-1]["changed_cells"] == 3
+    assert [row[1] for row in current["preview"]["rows"]] == ["10", "20", "30"]
+    undo = wait(client, job(client, fid, current["revision"], "undo", step_id=current["changes"][-1]["id"]))
+    assert undo["status"] == "completed", undo
+    restored = client.get(f"/api/files/{fid}/editor").json()
+    assert [row[0] for row in restored["preview"]["rows"]] == ["A", "B", ""]
+
+
 def test_raw_preview_reviewed_preparation_and_undo(client):
     fid, initial = upload(client)
     assert initial["preview"]["rows"][0] == ["001", " Cairo ", "$10"]

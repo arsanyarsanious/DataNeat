@@ -388,8 +388,9 @@ def test_invalid_editor_requests_and_formula_safe_export(client):
         "column": "Name",
         "row_index": 0,
         "action": "replace",
-        "scope": "column",
+        "scope": "values",
         "value": "X",
+        "parameters": {},
         "confirmed": True,
     }
     assert client.post(f"/api/files/{fid}/editor/fix", json=body).status_code == 422

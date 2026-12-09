@@ -1170,7 +1170,7 @@ def editor_fix(file_id: str, body: EditorRequest, request: Request):
         if body.action == "impute_missing_values" and body.parameters.get("method", "mode") != "preserve":
             legacy_imputation_readiness(record["editor_df"], body.column, record)
         result, detail = propose(record["editor_df"], body)
-        if body.action == "replace":
+        if body.action == "replace" and body.scope != "column":
             from .core.imputation_readiness import actual_empty
             if any(index in result.index and actual_empty(value) and not actual_empty(result.at[index, body.column])
                    for index, value in record["editor_df"][body.column].items()):
